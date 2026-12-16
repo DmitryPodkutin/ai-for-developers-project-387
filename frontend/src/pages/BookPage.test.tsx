@@ -117,7 +117,7 @@ describe('календарь доступности на странице зап
 
     // Выбор слота сохраняется
     fireEvent.click(screen.getByRole('button', { name: '10:00–10:15' }))
-    expect(screen.getByText('Выбран слот: 15 декабря, 10:00–10:15')).toBeInTheDocument()
+    expect(screen.getByText('Знакомство — 15 декабря, 10:00–10:15')).toBeInTheDocument()
   })
 
   it('запрашивает доступность выбранного типа встречи через SDK', async () => {
@@ -221,6 +221,7 @@ describe('форма подтверждения бронирования', () =>
 
     expect(screen.getByLabelText(/Ваше имя/)).toBeInTheDocument()
     expect(screen.getByLabelText(/Email/)).toBeInTheDocument()
+    expect(screen.getByText('Тема разговора: Знакомство')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Забронировать' })).toBeInTheDocument()
   })
 

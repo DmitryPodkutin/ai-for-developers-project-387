@@ -39,7 +39,8 @@ test.describe.serial('Сценарий гостя', () => {
     await expect(slotButton).toBeVisible()
     await slotButton.click()
 
-    await expect(page.getByText(/^Выбран слот:/)).toBeVisible()
+    await expect(page.getByText(/^Знакомство — /)).toBeVisible()
+    await expect(page.getByText(/^Тема разговора: Знакомство$/)).toBeVisible()
 
     await page.locator('#booking-guest-name').fill(GUEST_NAME)
     await page.locator('#booking-guest-email').fill(GUEST_EMAIL)

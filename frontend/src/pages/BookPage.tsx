@@ -241,7 +241,7 @@ export function BookPage() {
           )}
           {selectedSlot !== null && (
             <Text fw={500}>
-              Выбран слот: {dayLabel(dayKey(selectedSlot))}, {slotTime(selectedSlot)}
+              {selectedType.title} — {dayLabel(dayKey(selectedSlot))}, {slotTime(selectedSlot)}
             </Text>
           )}
           {conflictMessage !== null && (
@@ -253,6 +253,7 @@ export function BookPage() {
                 Подтвердите бронирование
               </Title>
               <Stack gap="sm">
+                <Text fw={500}>Тема разговора: {selectedType.title}</Text>
                 <TextInput
                   id="booking-guest-name"
                   label="Ваше имя"
