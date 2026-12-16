@@ -7,8 +7,9 @@ backend/dist/
 e2e/test-results/
 e2e/playwright-report/
 
-# mise / hk состояние
-.mise/
+# mise / hk состояние (лок-сайдкары .mise/locks нужны в CI)
+.mise/*
+!.mise/locks/
 *.log
 
 # IDE

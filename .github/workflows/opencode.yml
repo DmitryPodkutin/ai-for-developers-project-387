@@ -58,6 +58,7 @@ jobs:
       - name: Post answer to the issue
         if: always() && steps.agent.outcome != 'cancelled'
         env:
+          GH_TOKEN: ${{ secrets.AGENT_GITHUB_TOKEN }}
           ISSUE_NUMBER: ${{ github.event.issue.number }}
         shell: bash
         run: |
