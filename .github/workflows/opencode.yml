@@ -55,7 +55,8 @@ jobs:
             exit 0
           fi
           ATTEMPTS=$(gh api "repos/${REPO}/actions/runs?per_page=100" --paginate \
-            --jq "[.workflow_runs[] | select(.name == \"pr-review-${NUMBER}\" or .name == \"opencode-issue-${NUMBER}\") | .run_attempts] | add // 0")
+            --jq ".workflow_runs[] | select(.name == \"pr-review-${NUMBER}\" or .name == \"opencode-issue-${NUMBER}\") | .run_attempts" \
+            | awk '{ s += $1 } END { print s + 0 }')
           echo "attempts=${ATTEMPTS}" >> "$GITHUB_OUTPUT"
           echo "Попыток агента в PR #${NUMBER}: ${ATTEMPTS} (предел ${MAX_RUNS}, включая текущий запуск)"
           if [ "$ATTEMPTS" -gt "$MAX_RUNS" ]; then
