@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.3.0](https://github.com/DmitryPodkutin/ai-for-developers-project-387/compare/frontend-v1.2.0...frontend-v1.3.0) (2026-12-16)
+
+
+### Features
+
+* тема разговора рядом с выбранным слотом ([#4](https://github.com/DmitryPodkutin/ai-for-developers-project-387/issues/4)) ([9ccbf5a](https://github.com/DmitryPodkutin/ai-for-developers-project-387/commit/9ccbf5a7a7f008cd9922c209d48148258e0fcfa4))
+* тема разговора рядом с выбранным слотом ([#4](https://github.com/DmitryPodkutin/ai-for-developers-project-387/issues/4)) ([8295144](https://github.com/DmitryPodkutin/ai-for-developers-project-387/commit/8295144a9da442b8dce1c1dfb1e7aa4ad19d6834))
+
 ## [1.2.0](https://github.com/DmitryPodkutin/ai-for-developers-project-387/compare/frontend-v1.1.0...frontend-v1.2.0) (2026-12-16)
 
 
