@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import {
+  Anchor,
   Badge,
   Button,
   Card,
@@ -11,8 +12,9 @@ import {
   TextInput,
   Title,
 } from '@mantine/core'
+import { Link } from 'react-router'
 import { availabilityList, bookingsCreate, eventTypesList } from '../api'
-import type { EventType, Meeting, Slot } from '../api'
+import type { EventType, GuestMeeting, Slot } from '../api'
 import '../api-client'
 
 type EventTypesState =
@@ -53,7 +55,7 @@ export function BookPage() {
   const [guestEmail, setGuestEmail] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [conflictMessage, setConflictMessage] = useState<string | null>(null)
-  const [bookedMeeting, setBookedMeeting] = useState<Meeting | null>(null)
+  const [bookedMeeting, setBookedMeeting] = useState<GuestMeeting | null>(null)
 
   useEffect(() => {
     eventTypesList().then((response) => {
@@ -291,6 +293,12 @@ export function BookPage() {
           <Text c="dimmed">
             Мы отправим подтверждение на {bookedMeeting.guestEmail}.
           </Text>
+          <Text fw={500} mt="sm">
+            Сохраните ссылку на встречу — по ней можно отменить запись:
+          </Text>
+          <Anchor component={Link} to={`/meeting/${bookedMeeting.secretId}`}>
+            Ссылка на встречу
+          </Anchor>
         </Stack>
       )}
     </Container>
