@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.0](https://github.com/DmitryPodkutin/ai-for-developers-project-387/compare/frontend-v1.3.0...frontend-v1.4.0) (2026-12-16)
+
+
+### Features
+
+* отмена гостьевой записи по Ссылке на Встречу ([#16](https://github.com/DmitryPodkutin/ai-for-developers-project-387/issues/16)) ([20b0b76](https://github.com/DmitryPodkutin/ai-for-developers-project-387/commit/20b0b763143722314a6e1fe09581b0bd9e588e31))
+
 ## [1.3.0](https://github.com/DmitryPodkutin/ai-for-developers-project-387/compare/frontend-v1.2.0...frontend-v1.3.0) (2026-12-16)
 
 

@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.4.0](https://github.com/DmitryPodkutin/ai-for-developers-project-387/compare/backend-v0.3.0...backend-v0.4.0) (2026-12-16)
+
+
+### Features
+
+* отмена Встречи по секретной ссылке — API, контракт, тесты ([#13](https://github.com/DmitryPodkutin/ai-for-developers-project-387/issues/13)) ([e5aa4f2](https://github.com/DmitryPodkutin/ai-for-developers-project-387/commit/e5aa4f20f82fb6b6292d63a9deb9cf5e65bd391d))
+* отмена гостьевой записи по Ссылке на Встречу ([#16](https://github.com/DmitryPodkutin/ai-for-developers-project-387/issues/16)) ([20b0b76](https://github.com/DmitryPodkutin/ai-for-developers-project-387/commit/20b0b763143722314a6e1fe09581b0bd9e588e31))
+
 ## [0.3.0](https://github.com/DmitryPodkutin/ai-for-developers-project-387/compare/backend-v0.2.0...backend-v0.3.0) (2026-12-16)
 
 
