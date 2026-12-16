@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AvailabilityListData, AvailabilityListResponses, BookingsCreateData, BookingsCreateErrors, BookingsCreateResponses, EventTypesCreateData, EventTypesCreateResponses, EventTypesDeleteData, EventTypesDeleteResponses, EventTypesListData, EventTypesListResponses, EventTypesUpdateData, EventTypesUpdateResponses, HealthCheckData, HealthCheckResponses, MeetingsListData, MeetingsListResponses } from './types.gen';
+import type { AvailabilityListData, AvailabilityListResponses, BookingsCreateData, BookingsCreateErrors, BookingsCreateResponses, EventTypesCreateData, EventTypesCreateResponses, EventTypesDeleteData, EventTypesDeleteResponses, EventTypesListData, EventTypesListResponses, EventTypesUpdateData, EventTypesUpdateResponses, HealthCheckData, HealthCheckResponses, MeetingsCancelData, MeetingsCancelErrors, MeetingsCancelResponses, MeetingsListData, MeetingsListResponses, MeetingsViewData, MeetingsViewErrors, MeetingsViewResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -95,5 +95,21 @@ export const healthCheck = <ThrowOnError extends boolean = false>(options?: Opti
  *
  * Только Встречи, которые ещё не закончились (от текущего момента
  * Europe/Moscow), отсортированные по возрастанию начала.
+ * Отменённые Встречи не показываются.
  */
 export const meetingsList = <ThrowOnError extends boolean = false>(options?: Options<MeetingsListData, ThrowOnError>): RequestResult<MeetingsListResponses, unknown, ThrowOnError> => (options?.client ?? client).get<MeetingsListResponses, unknown, ThrowOnError>({ url: '/api/meetings', ...options });
+
+/**
+ * Страница Встречи по Ссылке на Встречу: данные для Гостя
+ * по секретному идентификатору. 404, если идентификатор неизвестен.
+ */
+export const meetingsView = <ThrowOnError extends boolean = false>(options: Options<MeetingsViewData, ThrowOnError>): RequestResult<MeetingsViewResponses, MeetingsViewErrors, ThrowOnError> => (options.client ?? client).get<MeetingsViewResponses, MeetingsViewErrors, ThrowOnError>({ url: '/api/meetings/{secretId}', ...options });
+
+/**
+ * Отмена Встречи по Ссылке на Встречу: действие Гостя,
+ * возможное только до начала Встречи. После отмены Встреча
+ * не удаляется, а получает статус «отменена», её Слот освобождается.
+ * 404, если идентификатор неизвестен; 409, если Встреча уже
+ * отменена или уже началась.
+ */
+export const meetingsCancel = <ThrowOnError extends boolean = false>(options: Options<MeetingsCancelData, ThrowOnError>): RequestResult<MeetingsCancelResponses, MeetingsCancelErrors, ThrowOnError> => (options.client ?? client).post<MeetingsCancelResponses, MeetingsCancelErrors, ThrowOnError>({ url: '/api/meetings/{secretId}/cancellation', ...options });

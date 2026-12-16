@@ -5,17 +5,23 @@ import { computeAvailableSlots } from "../availability.js";
 import { overlaps } from "../intervals.js";
 import type { ClockOptions } from "../clock.js";
 
+export type MeetingStatus = "active" | "cancelled";
+
 /**
  * Встреча — результат Бронирования: забронированный интервал
  * времени под Тип встречи, на который записался Гость.
+ * secretId — секретный идентификатор из Ссылки на Встречу,
+ * status — активна Встреча или отменена.
  */
 export interface Meeting {
   id: string;
+  secretId: string;
   eventTypeId: string;
   guestName: string;
   guestEmail: string;
   start: string;
   end: string;
+  status: MeetingStatus;
 }
 
 export interface BookingInput {
@@ -78,18 +84,43 @@ export function createBookingStore() {
     },
 
     bookedIntervals(): { start: string; end: string }[] {
-      return meetings.map((meeting) => ({ start: meeting.start, end: meeting.end }));
+      return meetings
+        .filter((meeting) => meeting.status === "active")
+        .map((meeting) => ({ start: meeting.start, end: meeting.end }));
+    },
+
+    /**
+     * Ищет Встречу по секретному идентификатору из Ссылки на Встречу.
+     */
+    findBySecretId(secretId: string): Meeting | undefined {
+      return meetings.find((meeting) => meeting.secretId === secretId);
+    },
+
+    /**
+     * Отменяет Встречу: меняет статус, не удаляя её,
+     * чтобы Слот освободился, а история осталась.
+     */
+    cancel(secretId: string): Meeting | undefined {
+      const meeting = this.findBySecretId(secretId);
+      if (meeting === undefined) {
+        return undefined;
+      }
+      meeting.status = "cancelled";
+      return meeting;
     },
 
     /**
      * Проверяет, пересекается ли интервал с существующими Встречами
      * (включая Встречи других типов). Стыковка «конец = начало» допустима.
+     * Отменённые Встречи не занимают время.
      */
     hasConflict(start: string, end: string): boolean {
       const startMs = new Date(start).getTime();
       const endMs = new Date(end).getTime();
-      return meetings.some((meeting) =>
-        overlaps(startMs, endMs, new Date(meeting.start).getTime(), new Date(meeting.end).getTime()),
+      return meetings.some(
+        (meeting) =>
+          meeting.status === "active" &&
+          overlaps(startMs, endMs, new Date(meeting.start).getTime(), new Date(meeting.end).getTime()),
       );
     },
 
@@ -112,7 +143,13 @@ export function createBookingStore() {
           return failure;
         }
 
-        const meeting: Meeting = { id: randomUUID(), eventTypeId, ...input };
+        const meeting: Meeting = {
+          id: randomUUID(),
+          secretId: randomUUID(),
+          eventTypeId,
+          status: "active",
+          ...input,
+        };
         meetings.push(meeting);
         return meeting;
       });

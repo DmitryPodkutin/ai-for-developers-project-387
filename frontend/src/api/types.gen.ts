@@ -84,6 +84,21 @@ export type EventTypeCreate = {
 export type EventTypeUpdate = EventTypeCreate;
 
 /**
+ * Встреча, которую видит Гость по Ссылке на Встречу:
+ * данные Бронирования плюс секретный идентификатор и статус.
+ */
+export type GuestMeeting = Meeting & {
+    /**
+     * Секретный идентификатор Встречи из Ссылки на Встречу.
+     */
+    secretId: string;
+    /**
+     * Статус Встречи.
+     */
+    status: MeetingStatus;
+};
+
+/**
  * Состояние здоровья сервиса.
  */
 export type HealthStatus = {
@@ -122,6 +137,28 @@ export type Meeting = {
      * Конец Встречи, ISO 8601 с таймзоной.
      */
     end: string;
+};
+
+/**
+ * Статус Встречи: активная или Отменённая.
+ * Отменённая Встреча не удаляется: её Слот снова свободен,
+ * но сама Встреча остаётся в данных.
+ */
+export type MeetingStatus = 'active' | 'cancelled';
+
+/**
+ * Страница Встречи для Гостя: данные по Ссылке на Встречу
+ * с информацией о Типе встречи.
+ */
+export type MeetingView = GuestMeeting & {
+    /**
+     * Название Типа встречи (тема разговора).
+     */
+    eventTypeTitle: string;
+    /**
+     * Длительность Типа встречи в минутах.
+     */
+    eventTypeDurationMinutes: number;
 };
 
 /**
@@ -293,7 +330,7 @@ export type BookingsCreateResponses = {
     /**
      * The request has succeeded and a new resource has been created as a result.
      */
-    201: Meeting;
+    201: GuestMeeting;
 };
 
 export type BookingsCreateResponse = BookingsCreateResponses[keyof BookingsCreateResponses];
@@ -329,3 +366,61 @@ export type MeetingsListResponses = {
 };
 
 export type MeetingsListResponse = MeetingsListResponses[keyof MeetingsListResponses];
+
+export type MeetingsViewData = {
+    body?: never;
+    path: {
+        secretId: string;
+    };
+    query?: never;
+    url: '/api/meetings/{secretId}';
+};
+
+export type MeetingsViewErrors = {
+    /**
+     * The server cannot find the requested resource.
+     */
+    404: ApiError;
+};
+
+export type MeetingsViewError = MeetingsViewErrors[keyof MeetingsViewErrors];
+
+export type MeetingsViewResponses = {
+    /**
+     * The request has succeeded.
+     */
+    200: MeetingView;
+};
+
+export type MeetingsViewResponse = MeetingsViewResponses[keyof MeetingsViewResponses];
+
+export type MeetingsCancelData = {
+    body?: never;
+    path: {
+        secretId: string;
+    };
+    query?: never;
+    url: '/api/meetings/{secretId}/cancellation';
+};
+
+export type MeetingsCancelErrors = {
+    /**
+     * The server cannot find the requested resource.
+     */
+    404: ApiError;
+    /**
+     * The request conflicts with the current state of the server.
+     */
+    409: ApiError;
+};
+
+export type MeetingsCancelError = MeetingsCancelErrors[keyof MeetingsCancelErrors];
+
+export type MeetingsCancelResponses = {
+    /**
+     * The request has succeeded.
+     */
+    200: MeetingView;
+};
+
+export type MeetingsCancelResponse = MeetingsCancelResponses[keyof MeetingsCancelResponses];
