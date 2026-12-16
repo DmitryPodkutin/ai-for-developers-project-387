@@ -1,0 +1,98 @@
+[tools]
+hk = "latest"
+jactionlint = "latest"
+node = "26"
+pitchfork = "latest"
+shellcheck = "latest"
+typos = "latest"
+
+[settings]
+experimental = true
+
+[env]
+NODE_ENV = "development"
+
+# --- Задачи ---
+
+[tasks.install]
+description = "Установить зависимости backend, frontend, contract и e2e"
+run = """
+npm --prefix backend install
+npm --prefix frontend install
+npm --prefix contract install
+npm --prefix e2e install
+"""
+
+[tasks."e2e:browsers"]
+description = "Установить браузеры для Playwright (безопасно запускать повторно)"
+run = "npm --prefix e2e run browsers"
+
+[tasks."contract:generate"]
+description = "Регенерировать OpenAPI из TypeSpec и клиентский SDK для фронтенда"
+run = """
+npm --prefix contract run compile
+npm --prefix contract run sdk
+rm -rf contract/tsp-output
+"""
+
+[tasks."dev:backend"]
+description = "Запустить backend в dev-режиме (порт 3000)"
+run = "npm --prefix backend run dev"
+
+[tasks."dev:frontend"]
+description = "Запустить frontend в dev-режиме (порт 5173)"
+run = "npm --prefix frontend run dev"
+
+[tasks.build]
+description = "Собрать backend и frontend"
+run = """
+npm --prefix backend run build
+npm --prefix frontend run build
+"""
+
+[tasks.check]
+description = "Все проверки: линтер, типы, тесты, e2e, репозиторий"
+depends = ["check:lint", "check:types", "check:test", "check:e2e", "check:repo"]
+
+[tasks."check:lint"]
+description = "Oxlint для backend, frontend и e2e"
+run = """
+npm --prefix backend run lint
+npm --prefix frontend run lint
+npm --prefix e2e run lint
+"""
+
+[tasks."check:types"]
+description = "Проверка типов tsc"
+run = """
+npm --prefix backend run typecheck
+npm --prefix frontend run typecheck
+npm --prefix e2e run typecheck
+"""
+
+[tasks."check:test"]
+description = "Дымовые тесты Vitest"
+run = """
+npm --prefix backend run test
+npm --prefix frontend run test
+"""
+
+[tasks."check:e2e"]
+description = "Браузерные e2e-тесты Playwright на настоящем приложении"
+depends = ["build", "e2e:browsers"]
+run = "npm --prefix e2e run test:e2e"
+
+[tasks."check:repo"]
+description = "Проверки репозитория: workflows (jactionlint), орфография (typos)"
+run = """
+jactionlint
+typos
+"""
+
+# --- Daemons (mise experimental, pitchfork) ---
+
+[daemons.backend]
+run = "npm --prefix backend run dev"
+
+[daemons.frontend]
+run = "npm --prefix frontend run dev"

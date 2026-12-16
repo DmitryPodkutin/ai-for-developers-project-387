@@ -1,0 +1,49 @@
+body {
+  margin: 0;
+  background: #f8fafc;
+}
+
+.app {
+  min-height: 100vh;
+  background:
+    radial-gradient(circle at 15% 20%, rgba(59, 130, 246, 0.22), transparent 45%),
+    radial-gradient(circle at 85% 0%, rgba(251, 146, 60, 0.22), transparent 40%),
+    #f8fafc;
+}
+
+.app-header {
+  min-height: 56px;
+  border-bottom: 1px solid var(--mantine-color-gray-2);
+  background: rgba(248, 250, 252, 0.85);
+}
+
+.logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-weight: 700;
+  color: var(--mantine-color-dark-9);
+  text-decoration: none;
+}
+
+.nav-link {
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 14px;
+  color: var(--mantine-color-gray-7);
+  text-decoration: none;
+}
+
+.nav-link[aria-current='page'] {
+  background: var(--mantine-color-gray-1);
+  color: var(--mantine-color-dark-9);
+}
+
+.hero-title {
+  font-size: clamp(40px, 8vw, 56px);
+  letter-spacing: -0.03em;
+}
+
+.hero-card {
+  background: rgba(255, 255, 255, 0.8);
+}

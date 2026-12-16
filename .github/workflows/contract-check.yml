@@ -1,0 +1,37 @@
+name: contract-check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - contract/**
+      - frontend/src/api/**
+
+permissions: {}
+
+concurrency:
+  group: contract-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  contract-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          install: true
+      - run: mise run install
+      - run: mise run contract:generate
+      - name: Сгенерированные артефакты не разошлись с коммитом
+        run: |
+          git diff --exit-code -- contract/openapi frontend/src/api
+          if [ -n "$(git status --porcelain -- contract/openapi frontend/src/api)" ]; then
+            echo 'Сгенерированные артефакты разошлись с коммитом, запустите: mise run contract:generate'
+            git status --porcelain -- contract/openapi frontend/src/api
+            exit 1
+          fi

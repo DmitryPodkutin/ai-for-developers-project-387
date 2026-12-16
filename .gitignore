@@ -1,0 +1,29 @@
+# Зависимости и сборка
+node_modules/
+dist/
+backend/dist/
+
+# Playwright артефакты
+e2e/test-results/
+e2e/playwright-report/
+
+# mise / hk состояние
+.mise/
+*.log
+
+# IDE
+.idea/
+.vscode/
+
+# OS
+.DS_Store
+
+# Учебный черновик плана
+PLAN.md
+
+# Проектная конфигурация MCP
+opencode.json
+backend/.gradle/
+backend/.kotlin/
+
+.claude

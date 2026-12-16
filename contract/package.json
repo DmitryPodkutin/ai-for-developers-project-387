@@ -1,0 +1,20 @@
+{
+  "name": "contract",
+  "version": "0.1.0",
+  "description": "TypeSpec-контракт API «Календаря звонков»",
+  "scripts": {
+    "compile": "tsp compile .",
+    "format": "tsp format .",
+    "sdk": "openapi-ts -i ./openapi/openapi.yaml -o ../frontend/src/api -c @hey-api/client-fetch"
+  },
+  "type": "module",
+  "devDependencies": {
+    "@hey-api/openapi-ts": "^0.99.0",
+    "@typespec/compiler": "^1.19.0",
+    "@typespec/http": "^1.19.0",
+    "@typespec/openapi3": "^1.19.0",
+    "@typespec/rest": "^0.89.0",
+    "typescript": "^5.9.3"
+  },
+  "private": true
+}

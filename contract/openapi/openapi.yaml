@@ -1,0 +1,362 @@
+openapi: 3.0.0
+info:
+  title: Календарь звонков
+  description: |-
+    Контракт API «Календаря звонков».
+
+    Термины — из GLOSSARY.md проекта:
+    Владелец, Гость, Тип встречи, Слот, Бронирование, Встреча.
+  version: 0.0.0
+tags: []
+paths:
+  /api/event-types:
+    get:
+      operationId: EventTypes_list
+      description: |-
+        Список всех типов встреч.
+
+        Доступен и Владельцу, и Гостю: гость по нему выбирает формат звонка.
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/EventType'
+    post:
+      operationId: EventTypes_create
+      description: |-
+        Создать Тип встречи.
+
+        Действие Владельца: задать новый формат звонка.
+      parameters: []
+      responses:
+        '201':
+          description: The request has succeeded and a new resource has been created as a result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/EventType'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventTypeCreate'
+  /api/event-types/{id}:
+    put:
+      operationId: EventTypes_update
+      description: |-
+        Изменить Тип встречи.
+
+        Действие Владельца: поправить название, описание или длительность
+        без пересоздания. 404, если тип не найден.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - $ref: '#/components/schemas/EventType'
+                  - $ref: '#/components/schemas/ApiError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EventTypeCreate'
+    delete:
+      operationId: EventTypes_delete
+      description: |-
+        Удалить Тип встречи.
+
+        Действие Владельца: гости больше не записываются на этот формат.
+        404, если тип не найден.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '204':
+          description: 'There is no content to send for this request, but the headers may be useful. '
+  /api/event-types/{id}/availability:
+    get:
+      operationId: Availability_list
+      description: |-
+        Свободные Слоты выбранного Типа встречи на окно записи:
+        14 календарных дней с завтрашнего дня, рабочие часы 09:00–18:00 Europe/Moscow.
+        404, если тип не найден.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - type: array
+                    items:
+                      $ref: '#/components/schemas/Slot'
+                  - $ref: '#/components/schemas/ApiError'
+  /api/event-types/{id}/bookings:
+    post:
+      operationId: Bookings_create
+      description: |-
+        Создать Бронирование: Гость занимает выбранный Слот
+        под Тип встречи, вводя имя и email.
+        404, если тип не найден; 400, если данные Гостя или Слот некорректны
+        (вне окна записи или рабочих часов); 409, если время уже занято
+        другой Встречей — интервалы Встреч не пересекаются.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '201':
+          description: The request has succeeded and a new resource has been created as a result.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Meeting'
+        '400':
+          description: The server could not understand the request due to invalid syntax.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: The request conflicts with the current state of the server.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/BookingCreate'
+  /api/health:
+    get:
+      operationId: Health_check
+      description: 'Проверка здоровья сервиса: жив ли бекенд.'
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthStatus'
+  /api/meetings:
+    get:
+      operationId: Meetings_list
+      description: |-
+        Предстоящие Встречи всех типов для Владельца.
+
+        Только Встречи, которые ещё не закончились (от текущего момента
+        Europe/Moscow), отсортированные по возрастанию начала.
+      parameters: []
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/UpcomingMeeting'
+components:
+  schemas:
+    ApiError:
+      type: object
+      required:
+        - message
+      properties:
+        message:
+          type: string
+          description: Сообщение об ошибке для человека.
+      description: 'Понятная ошибка API: что не так и почему.'
+    BookingCreate:
+      type: object
+      required:
+        - guestName
+        - guestEmail
+        - start
+        - end
+      properties:
+        guestName:
+          type: string
+          minLength: 1
+          description: Имя Гостя. Обязательное, непустое.
+        guestEmail:
+          type: string
+          pattern: ^[^\s@]+@[^\s@]+\.[^\s@]+$
+          description: Email Гостя для связи. Обязательное.
+        start:
+          type: string
+          description: Начало Слота, ISO 8601 с таймзоной.
+        end:
+          type: string
+          description: Конец Слота, ISO 8601 с таймзоной.
+      description: |-
+        Данные для создания Бронирования: Гость занимает Слот
+        под Тип встречи, представясь именем и email.
+    EventType:
+      type: object
+      required:
+        - id
+        - title
+        - description
+        - durationMinutes
+      properties:
+        id:
+          type: string
+          description: Идентификатор типа встречи.
+          readOnly: true
+        title:
+          type: string
+          description: Название типа встречи.
+        description:
+          type: string
+          description: Описание типа встречи.
+        durationMinutes:
+          type: integer
+          format: int32
+          description: Длительность встречи этого типа в минутах.
+      description: |-
+        Тип встречи — шаблон звонка, который задаёт Владелец:
+        название, описание и длительность в минутах.
+    EventTypeCreate:
+      type: object
+      required:
+        - title
+        - description
+        - durationMinutes
+      properties:
+        title:
+          type: string
+          minLength: 1
+          description: Название типа встречи. Обязательное, непустое.
+        description:
+          type: string
+          description: Описание типа встречи.
+        durationMinutes:
+          type: integer
+          format: int32
+          minimum: 1
+          description: Длительность встречи этого типа в минутах. Целое, не меньше минуты.
+      description: Данные для создания Типа встречи.
+    EventTypeUpdate:
+      type: object
+      allOf:
+        - $ref: '#/components/schemas/EventTypeCreate'
+      description: Данные для изменения Типа встречи.
+    HealthStatus:
+      type: object
+      required:
+        - status
+      properties:
+        status:
+          type: string
+          description: Сервис жив и отвечает.
+      description: Состояние здоровья сервиса.
+    Meeting:
+      type: object
+      required:
+        - id
+        - eventTypeId
+        - guestName
+        - guestEmail
+        - start
+        - end
+      properties:
+        id:
+          type: string
+          description: Идентификатор встречи.
+        eventTypeId:
+          type: string
+          description: Тип встречи, под который забронирован Слот.
+        guestName:
+          type: string
+          description: Имя Гостя, создавшего Бронирование.
+        guestEmail:
+          type: string
+          description: Email Гостя.
+        start:
+          type: string
+          description: Начало Встречи, ISO 8601 с таймзоной.
+        end:
+          type: string
+          description: Конец Встречи, ISO 8601 с таймзоной.
+      description: |-
+        Встреча — результат Бронирования: забронированный интервал
+        времени под Тип встречи, на который записался Гость.
+    Slot:
+      type: object
+      required:
+        - start
+        - end
+      properties:
+        start:
+          type: string
+          description: Начало слота, ISO 8601 с таймзоной.
+        end:
+          type: string
+          description: Конец слота, ISO 8601 с таймзоной.
+      description: |-
+        Слот — свободный интервал времени, доступный для Бронирования.
+        Даты в ISO 8601 с таймзоной Europe/Moscow.
+    UpcomingMeeting:
+      type: object
+      required:
+        - eventTypeTitle
+        - eventTypeDurationMinutes
+      properties:
+        eventTypeTitle:
+          type: string
+          description: Название Типа встречи.
+        eventTypeDurationMinutes:
+          type: integer
+          format: int32
+          description: Длительность Типа встречи в минутах.
+      allOf:
+        - $ref: '#/components/schemas/Meeting'
+      description: |-
+        Предстоящая Встреча в списке Владельца: Встреча с информацией
+        о Типе встречи, под который она забронирована.
+servers:
+  - url: http://localhost:3000
+    description: Локальный dev-сервер
+    variables: {}

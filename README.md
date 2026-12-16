@@ -5,25 +5,86 @@
 
 Интегрируйте работу агентов в GitHub проект
 
+Приложение перенесено из первого проекта [ai-for-developers-project-386](https://github.com/DmitryPodkutin/ai-for-developers-project-386). Исходная спецификация: [docs/app-plan.md](https://github.com/DmitryPodkutin/ai-for-developers-project-386/blob/main/docs/app-plan.md), решения первого проекта: [docs/adr](https://github.com/DmitryPodkutin/ai-for-developers-project-386/tree/main/docs/adr).
+
 Учебный проект Хекслета: https://ru.hexlet.io/programs/ai-for-developers
 Как это должно работать: https://files.hexlet.app/a/2ipc5m
 
 ## Стек
 
-- Разное
+- Backend: Fastify + TypeScript (Node.js 26)
+- Frontend: Vite + React 19 + TypeScript + Mantine
+- Тесты: Vitest; линтеры: Oxlint + tsc; окружение: mise + hk
 
 ## Установка
 
-<!-- Опишите установку: клонирование, зависимости, переменные окружения -->
+Требуется [mise](https://mise.jdx.dev). Версии инструментов зафиксированы в `mise.toml`.
 
 ```bash
 git clone https://github.com/DmitryPodkutin/ai-for-developers-project-387.git
 cd ai-for-developers-project-387
+mise install        # инструменты (node, hk, typos и т.д.)
+mise run install    # зависимости backend и frontend
 ```
+
+## Сценарий использования
+
+1. Владелец создаёт тип встречи: название, описание, длительность. Например, «Звонок знакомства», «Познакомимся и обсудим ваши задачи», 30 минут.
+2. Гость заходит без регистрации и выбирает тип встречи.
+3. Гость открывает календарь на ближайшие 14 дней и видит только свободные слоты.
+4. Гость записывается на свободный слот — длительность слота равна длительности выбранного типа встречи, одно и то же время нельзя занять дважды даже разными типами встреч.
+5. Запись появляется в списке предстоящих встреч владельца.
 
 ## Использование
 
-<!-- Добавьте примеры запуска и запись asciinema — именно это смотрит работодатель -->
+```bash
+mise daemons start       # поднять backend (:3000) и frontend (:5173)
+mise daemons stop        # остановить
+# или вручную:
+mise run dev:backend     # backend на http://localhost:3000
+mise run dev:frontend    # frontend на http://localhost:5173
+
+mise run check           # все проверки: линтеры, типы, тесты
+```
+
+Проверка здоровья бекенда: `curl http://localhost:3000/api/health` → `{"status":"ok"}`.
+
+## Хранение данных
+
+Данные (типы встреч и брони) хранятся **в памяти процесса** и сбрасываются при каждом перезапуске сервера — и локально, и в контейнере, и на Render. Это учебный проект без базы данных: перезапустили backend — календарь чистый, остались только стартовые типы встреч из seed-данных.
+
+## Docker
+
+В корне репозитория лежит `Dockerfile` (многоступенчатая сборка: фронтенд и бекенд собираются, бекенд раздаёт собранный фронтенд как статику). Приложение стартует в контейнере без внешних зависимостей и слушает порт из переменной окружения `PORT` (по умолчанию 3000):
+
+```bash
+docker build -t calendar-calls .
+docker run --rm -p 8080:8080 -e PORT=8080 calendar-calls
+# приложение на http://localhost:8080
+```
+
+## Деплой
+
+Приложение опубликовано на Render (бесплатный тариф, Docker-образ из репозитория, запуск по `PORT`):
+
+- Работающее приложение (развёрнуто в первом проекте): https://ai-for-developers-project-386-10h2.onrender.com
+
+Бесплатный сервис Render засыпает после 15 минут без запросов, поэтому первый запрос после паузы отвечает дольше обычного.
+
+### Управление деплоем через Render API
+
+Render MCP (`https://mcp.render.com/mcp`) с opencode несовместим: его OAuth-сервер не поддерживает dynamic client registration, поэтому подключение падает. Вместо MCP используется REST API Render с API-ключом:
+
+1. Создай ключ в Render: Account Settings → API Keys.
+2. Сохрани его локально вне Git: `printf '%s' 'rnd_...' > ~/.render-api-key && chmod 600 ~/.render-api-key`.
+3. Агент вызывает `curl https://api.render.com/v1/...` с заголовком `Authorization: Bearer $(cat ~/.render-api-key)` — так он создаёт сервисы, следит за сборкой и деплоем.
+
+
+## Демонстрация
+
+Запись asciinema — установка, проверки (`mise run check`), запуск dev-сервера и бронирование слота через API:
+
+[![asciicast](https://asciinema.org/a/hlVtQaOoyyCkuR48.svg)](https://asciinema.org/a/hlVtQaOoyyCkuR48)
 
 ---
 

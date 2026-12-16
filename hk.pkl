@@ -1,0 +1,20 @@
+amends "hk:/Config.pkl"
+import "hk:/Builtins.pkl"
+
+hooks {
+  ["pre-commit"] {
+    steps {
+      // Все проверки CI (включая typos через mise-задачу check:repo,
+      // чтобы подхватывался _typos.toml)
+      ["mise-check"] {
+        check = "mise run check"
+      }
+    }
+  }
+  ["commit-msg"] {
+    steps {
+      // Conventional Commits: feat:, fix:, chore: и т.д.
+      ["conventional-commit"] = Builtins.check_conventional_commit
+    }
+  }
+}
