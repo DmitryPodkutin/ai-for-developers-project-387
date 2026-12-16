@@ -131,6 +131,10 @@ Render MCP (`https://mcp.render.com/mcp`) с opencode несовместим: е
 
 Общий комментарий в обсуждении и комментарий к строке в diff (`pull_request_review_comment`) обрабатывает `opencode.yml`: построчному комментарию агенту передаются файл, строка и окружающий diff. Правки по просьбе человека агент вносит в ту же ветку PR.
 
+### Автотриаж новых обращений
+
+Воркфлоу [`triage.yml`](.github/workflows/triage.yml) на событие `issues` запускает агента по каждому новому обращению: он читает обращение, сверяет с `docs/agents/triage-labels.md`, ставит одну triage-метку (`needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`) и публикует краткий разбор. Комментарии и метки идут через `GITHUB_TOKEN` с `issues: write`; задачи, созданные самим `GITHUB_TOKEN` (например, аудит), событий не порождают и триажируются человеком. Тайм-аут 10 минут, параллельный триаж одного issue исключён через `concurrency`.
+
 ### Проверка работающей версии
 
 [`check.yml`](.github/workflows/check.yml) на PR проверяет точный head SHA автора (не merge-коммит) и публикует артефакт `browser-check-<SHA>` с результатами и трассами Playwright. Человек перед мержем сверяет SHA артефакта с текущим head PR.

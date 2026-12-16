@@ -1,0 +1,79 @@
+# Автотриаж новых issue: агент читает обращение, категоризирует его и
+# ставит triage-метку из docs/agents/triage-labels.md, публикует краткий
+# разбор комментарием. Запускается на событие issues (создание обращения).
+# События, созданные через GITHUB_TOKEN (например, задачи аудита из
+# github.token), новые воркфлоу не запускают — такие issue триажирует
+# человек. Комментарии и метки публикуются через GITHUB_TOKEN.
+
+name: triage
+
+run-name: triage-issue-${{ github.event.issue.number }}
+
+on:
+  issues:
+    types: [opened]
+
+permissions: {}
+
+concurrency:
+  group: triage-${{ github.event.issue.number }}
+  cancel-in-progress: false
+
+jobs:
+  triage:
+    if: github.event.issue.user.login != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ISSUE_NUMBER: ${{ github.event.issue.number }}
+      REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          install: true
+
+      - name: Run OpenCode postinstall
+        run: node "$(mise where npm:@opencode/cli)/node_modules/@opencode/cli/postinstall.mjs"
+
+      - name: Run OpenCode triage
+        env:
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+        shell: bash
+        run: |
+          {
+            echo "Ты — агент OpenCode, вызванный из GitHub Actions для автотриажа нового обращения."
+            echo "Репозиторий склонирован в текущую директорию; изучи AGENTS.md и docs/agents/. Ответь на русском языке."
+            echo
+            echo "Обращение: issue #${ISSUE_NUMBER} репозитория ${REPO} (gh issue view ${ISSUE_NUMBER})."
+            echo
+            echo "Критерии проверки:"
+            echo "- Прочитай docs/agents/triage-labels.md — пять ролей: needs-triage, needs-info, ready-for-agent, ready-for-human, wontfix."
+            echo "- Оцени обращение: это баг, доработка, вопрос или учебная задача аудита?"
+            echo "- Достаточно ли сведений для реализации? Если не хватает данных — needs-info и перечисли, каких."
+            echo "- Полностью описанная задача без неясностей — ready-for-agent; требующая человеческого решения — needs-triage или ready-for-human."
+            echo "- Спецификация приложения — docs/app-plan.md, термины — GLOSSARY.md: сверь обращение с ними."
+            echo
+            echo "Что сделать (команды gh доступны, GH_TOKEN уже в окружении):"
+            echo "1. Поставь одну triage-метку командой gh issue edit ${ISSUE_NUMBER} --add-label <метка>."
+            echo "2. Опубликуй короткий комментарий с разбором: что за обращение, чего не хватает или почему готово к работе."
+            echo "3. Код не изменяй, коммиты и PR не создавай, метки помимо triage не добавляй."
+          } > /tmp/prompt.txt
+
+          opencode run --model veai/dedicated/veai-enterprise "$(cat /tmp/prompt.txt)" \
+            | tee /tmp/answer.md
+
+      - name: Post answer fallback
+        if: failure()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          gh issue comment "$ISSUE_NUMBER" --repo "$REPO" \
+            --body "Автотриаж не завершился: reason=agent_failed. Статус: нужен человек (поставь метку вручную)."
