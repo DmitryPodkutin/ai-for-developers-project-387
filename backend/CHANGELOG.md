@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.3.0](https://github.com/DmitryPodkutin/ai-for-developers-project-387/compare/backend-v0.2.0...backend-v0.3.0) (2026-12-16)
+
+
+### Features
+
+* перенос приложения «Календарь звонков» из первого проекта ([a2aceb1](https://github.com/DmitryPodkutin/ai-for-developers-project-387/commit/a2aceb131b2e1ca63ddde647e2302bc2fceda3f1))
+
 ## [0.2.0](https://github.com/DmitryPodkutin/ai-for-developers-project-386/compare/backend-v0.1.0...backend-v0.2.0) (2026-12-13)
 
 
