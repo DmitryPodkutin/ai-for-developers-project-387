@@ -142,7 +142,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Meeting'
+                $ref: '#/components/schemas/GuestMeeting'
         '400':
           description: The server could not understand the request due to invalid syntax.
           content:
@@ -187,6 +187,7 @@ paths:
 
         Только Встречи, которые ещё не закончились (от текущего момента
         Europe/Moscow), отсортированные по возрастанию начала.
+        Отменённые Встречи не показываются.
       parameters: []
       responses:
         '200':
@@ -197,6 +198,65 @@ paths:
                 type: array
                 items:
                   $ref: '#/components/schemas/UpcomingMeeting'
+  /api/meetings/{secretId}:
+    get:
+      operationId: Meetings_view
+      description: |-
+        Страница Встречи по Ссылке на Встречу: данные для Гостя
+        по секретному идентификатору. 404, если идентификатор неизвестен.
+      parameters:
+        - name: secretId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeetingView'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+  /api/meetings/{secretId}/cancellation:
+    post:
+      operationId: Meetings_cancel
+      description: |-
+        Отмена Встречи по Ссылке на Встречу: действие Гостя,
+        возможное только до начала Встречи. После отмены Встреча
+        не удаляется, а получает статус «отменена», её Слот освобождается.
+        404, если идентификатор неизвестен; 409, если Встреча уже
+        отменена или уже началась.
+      parameters:
+        - name: secretId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The request has succeeded.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/MeetingView'
+        '404':
+          description: The server cannot find the requested resource.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
+        '409':
+          description: The request conflicts with the current state of the server.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiError'
 components:
   schemas:
     ApiError:
@@ -283,6 +343,24 @@ components:
       allOf:
         - $ref: '#/components/schemas/EventTypeCreate'
       description: Данные для изменения Типа встречи.
+    GuestMeeting:
+      type: object
+      required:
+        - secretId
+        - status
+      properties:
+        secretId:
+          type: string
+          description: Секретный идентификатор Встречи из Ссылки на Встречу.
+        status:
+          allOf:
+            - $ref: '#/components/schemas/MeetingStatus'
+          description: Статус Встречи.
+      allOf:
+        - $ref: '#/components/schemas/Meeting'
+      description: |-
+        Встреча, которую видит Гость по Ссылке на Встречу:
+        данные Бронирования плюс секретный идентификатор и статус.
     HealthStatus:
       type: object
       required:
@@ -323,6 +401,33 @@ components:
       description: |-
         Встреча — результат Бронирования: забронированный интервал
         времени под Тип встречи, на который записался Гость.
+    MeetingStatus:
+      type: string
+      enum:
+        - active
+        - cancelled
+      description: |-
+        Статус Встречи: активная или Отменённая.
+        Отменённая Встреча не удаляется: её Слот снова свободен,
+        но сама Встреча остаётся в данных.
+    MeetingView:
+      type: object
+      required:
+        - eventTypeTitle
+        - eventTypeDurationMinutes
+      properties:
+        eventTypeTitle:
+          type: string
+          description: Название Типа встречи (тема разговора).
+        eventTypeDurationMinutes:
+          type: integer
+          format: int32
+          description: Длительность Типа встречи в минутах.
+      allOf:
+        - $ref: '#/components/schemas/GuestMeeting'
+      description: |-
+        Страница Встречи для Гостя: данные по Ссылке на Встречу
+        с информацией о Типе встречи.
     Slot:
       type: object
       required:

@@ -4,6 +4,7 @@ import { BookPage } from './pages/BookPage'
 import { EventsPage } from './pages/EventsPage'
 import { HomePage } from './pages/HomePage'
 import { ManagePage } from './pages/ManagePage'
+import { MeetingPage } from './pages/MeetingPage'
 
 export default function App() {
   return (
@@ -13,6 +14,7 @@ export default function App() {
         <Route path="book" element={<BookPage />} />
         <Route path="events" element={<EventsPage />} />
         <Route path="manage" element={<ManagePage />} />
+        <Route path="meeting/:secretId" element={<MeetingPage />} />
       </Route>
     </Routes>
   )

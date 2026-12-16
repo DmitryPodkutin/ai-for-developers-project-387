@@ -171,11 +171,13 @@ describe('форма подтверждения бронирования', () =>
 
   const MEETING = {
     id: 'meeting-1',
+    secretId: 'secret-1',
     eventTypeId: 'intro-call',
     guestName: 'Мария Иванова',
     guestEmail: 'maria@example.com',
     start: '2026-12-14T09:00:00+03:00',
     end: '2026-12-14T09:15:00+03:00',
+    status: 'active',
   }
 
   async function selectSlot(fetchMock: ReturnType<typeof vi.fn>) {
@@ -257,6 +259,9 @@ describe('форма подтверждения бронирования', () =>
     expect(screen.getByText('Формат: Знакомство')).toBeInTheDocument()
     expect(screen.getByText('14 декабря, 09:00–09:15')).toBeInTheDocument()
     expect(screen.getByText(/мы отправим подтверждение на maria@example.com/i)).toBeInTheDocument()
+    expect(screen.getByText('Сохраните ссылку на встречу — по ней можно отменить запись:')).toBeInTheDocument()
+    const meetingLink = screen.getByRole('link', { name: 'Ссылка на встречу' })
+    expect(meetingLink).toHaveAttribute('href', '/meeting/secret-1')
   })
 
   it('показывает понятное сообщение при конфликте и обновляет доступность', async () => {

@@ -13,10 +13,10 @@ export default defineConfig({
   fullyParallel: false,
   workers: 1,
   retries: 0,
-  reporter: [['list']],
+  reporter: [['list'], ['html', { outputDir: 'playwright-report', open: 'never' }]],
   use: {
     baseURL: 'http://localhost:4173',
-    trace: 'retain-on-failure',
+    trace: 'on',
   },
   projects: [
     {
