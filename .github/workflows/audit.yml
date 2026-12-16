@@ -1,0 +1,98 @@
+# Регулярный аудит производительности приложения (Lighthouse).
+#
+# Расписание: ежедневно в 06:17 по Москве (timezone: Europe/Moscow; GitHub
+# не гарантирует точное время — при высокой нагрузке запуск может быть
+# задержан или пропущен). Воркфлоу лежит в основной ветке, расписание включено.
+# workflow_dispatch позволяет проверить сценарий вручную.
+#
+# Шаги: Lighthouse собирает отчёт по APP_URL (переменная репозитория),
+# исходный отчёт сохраняется артефактом, затем агент OpenCode разбирает его,
+# ищет дубли среди открытых задач и создаёт issue только по новой находке.
+# Код агент не меняет: AGENT_GITHUB_TOKEN не передаётся, только github.token
+# с issues: write для публикации вывода и создания задач.
+
+name: audit
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+      timezone: Europe/Moscow
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: audit
+  cancel-in-progress: false
+
+jobs:
+  lighthouse:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      issues: write
+    env:
+      APP_URL: ${{ vars.APP_URL }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Run Lighthouse and save report
+        id: lighthouse
+        shell: bash
+        run: |
+          mkdir -p /tmp/audit
+          STATUS=$(curl -s -o /dev/null -w "%{http_code}" "${APP_URL}")
+          if [ "$STATUS" != "200" ]; then
+            echo "Приложение недоступно (HTTP ${STATUS}) — данных для аудита нет." > /tmp/audit/unavailable.txt
+            exit 0
+          fi
+          npx --yes lighthouse@12.9.1 "${APP_URL}" \
+            --output=json --output-path=/tmp/audit/lighthouse-report.json \
+            --chrome-flags="--headless=new --no-sandbox" \
+            --only-categories=performance,accessibility,best-practices,seo \
+            --quiet
+
+      - name: Upload raw report artifact
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: lighthouse-report-${{ github.run_id }}
+          path: /tmp/audit
+          retention-days: 14
+
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          install: true
+
+      - name: Run OpenCode postinstall
+        run: node "$(mise where npm:@opencode/cli)/node_modules/@opencode/cli/postinstall.mjs"
+
+      - name: Run OpenCode on the report
+        id: agent
+        env:
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        shell: bash
+        run: |
+          {
+            echo "Ты — агент OpenCode, вызванный из GitHub Actions по расписанию аудита производительности."
+            echo "Репозиторий уже склонирован в текущую директорию; изучи AGENTS.md перед ответом. Ответь на русском языке."
+            echo
+            echo "Исходные данные:"
+            echo "- Отчёт Lighthouse (JSON) лежит в /tmp/audit/lighthouse-report.json; приложение — ${APP_URL}."
+            echo "- Если есть файл /tmp/audit/unavailable.txt — приложение было недоступно, данных нет: недоступность не подтверждает ни дефект, ни его отсутствие, опубликуй только этот вывод."
+            echo "- Артефакт прогона с исходным отчётом: ${RUN_URL}/artifacts (срок хранения ограничен)."
+            echo
+            echo "Что сделать (команды gh доступны, GH_TOKEN уже в окружении):"
+            echo "1. Прочитай отчёт и выдели конкретные находки (низкие метрики performance/accessibility с причинами из отчёта)."
+            echo "2. Перед созданием задачи поищи дубли: gh issue list --state open (и закрытые по той же проблеме). Если открытая задача по той же находке уже есть и новых сведений нет — не создавай дубль и не дублируй комментарий."
+            echo "3. Если находка новая — создай отдельный issue: проблема, предлагаемое действие, связь с отчётом (какая метрика и значение) и ссылка на прогон ${RUN_URL}."
+            echo "4. Вывод аудита опубликуй комментарием в issue «Аудит производительности (журнал)» — найди его через gh issue list, если нет — создай один раз и используй дальше как журнал. В выводе: находка (или её отсутствие) со значениями метрик и ссылка на прогон."
+            echo "5. Код не изменяй, коммиты и PR не создавай."
+          } > /tmp/prompt.txt
+
+          opencode run --model veai/dedicated/veai-enterprise "$(cat /tmp/prompt.txt)" \
+            | tee /tmp/answer.md
