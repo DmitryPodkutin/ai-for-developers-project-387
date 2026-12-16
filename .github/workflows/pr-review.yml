@@ -1,0 +1,144 @@
+# Авторевью pull request независимым агентом-ревьюером.
+# Запускается на события pull_request из веток этого репозитория (PR из fork
+# секретов модели не получают). До вызова модели задание budget проверяет
+# предел запусков агента на PR (счётчик — история запусков Actions, которую
+# токен агента переписать не может). Ревьюер работает в режиме чтения: права
+# OpenCode запрещают правки, в оболочке разрешены только команды чтения
+# (без конвейеров). concurrency отменяет устаревшее ревью того же PR.
+
+name: pr-review
+
+run-name: pr-review-${{ github.event.pull_request.number }}
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    branches: [main]
+
+permissions: {}
+
+concurrency:
+  group: pr-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+env:
+  MAX_RUNS: 3
+
+jobs:
+  review:
+    if: >
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.user.login == github.repository_owner
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      actions: read
+    env:
+      PR_NUMBER: ${{ github.event.pull_request.number }}
+      PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+      REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Check run budget before calling the model
+        id: budget
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          ATTEMPTS=$(gh api "repos/${REPO}/actions/runs?per_page=100" --paginate \
+            --jq "[.workflow_runs[] | select(.name == \"pr-review-${PR_NUMBER}\" or .name == \"opencode-issue-${PR_NUMBER}\") | .run_attempts] | add // 0")
+          echo "attempts=${ATTEMPTS}" >> "$GITHUB_OUTPUT"
+          echo "Попыток агента в PR #${PR_NUMBER}: ${ATTEMPTS} (предел ${MAX_RUNS}, включая текущий запуск)"
+          if [ "$ATTEMPTS" -gt "$MAX_RUNS" ]; then
+            echo "exhausted=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Report exhausted budget
+        if: steps.budget.outputs.exhausted == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.AGENT_GITHUB_TOKEN }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        shell: bash
+        run: |
+          gh pr comment "$PR_NUMBER" --body "Авторевью не запущено: reason=limit_exhausted.
+          Превышен предел запусков агента (${MAX_RUNS}) для PR #${PR_NUMBER}.
+          head SHA: \`${PR_HEAD_SHA}\`
+          Логи: ${RUN_URL}
+          Статус: нужен человек."
+
+      - name: Run OpenCode auto-review
+        id: agent
+        if: steps.budget.outputs.exhausted != 'true'
+        env:
+          GITHUB_TOKEN: ${{ secrets.AGENT_GITHUB_TOKEN }}
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+          OPENCODE_CONFIG_CONTENT: |
+            {
+              "permission": {
+                "edit": "deny",
+                "bash": {
+                  "*": "deny",
+                  "gh pr view*": "allow",
+                  "gh pr diff*": "allow",
+                  "gh pr checks*": "allow",
+                  "gh issue view*": "allow",
+                  "gh run view*": "allow",
+                  "gh api*": "allow",
+                  "git diff*": "allow",
+                  "git log*": "allow",
+                  "git show*": "allow",
+                  "git status*": "allow",
+                  "ls*": "allow",
+                  "cat*": "allow",
+                  "rg*": "allow",
+                  "find*": "allow"
+                }
+              }
+            }
+        shell: bash
+        run: |
+          {
+            echo "Ты — независимый ревьюер pull request #${PR_NUMBER} репозитория ${REPO} (head SHA ${PR_HEAD_SHA})."
+            echo "Ты — агент OpenCode, вызванный из GitHub Actions. Ответь на русском языке."
+            echo
+            echo "Контекст:"
+            echo "- Изучи AGENTS.md и критерии ревью из REVIEW.md в корне репозитория."
+            echo "- Прочитай описание PR (gh pr view ${PR_NUMBER} --json body,title), найди ссылки на исходное обращение, спецификацию, тикеты и согласование человеком; прочитай их через gh issue view."
+            echo "- Посмотри изменения (gh pr diff ${PR_NUMBER}) и результаты CI (gh pr checks ${PR_NUMBER})."
+            echo
+            echo "Правила:"
+            echo "- Ты работаешь только в режиме чтения: не изменяй код, не коммить, не мержь."
+            echo "- Сверь изменения со спецификацией и критериями REVIEW.md. Если спецификация недоступна или изменение выходит за согласованный объём — отметь этот пробел."
+            echo "- Каждое замечание оформляй так: файл, строка, условия ошибки и её последствие."
+            echo "- Если подтверждённых дефектов нет, сообщи об этом прямо."
+            echo "- Форматирование проверяет линтер — не повторяй его вывод."
+            echo "- Не используй конвейеры (|) в командах оболочки — права проверяют команду по частям."
+          } > /tmp/prompt.txt
+
+          opencode run --model veai/dedicated/veai-enterprise "$(cat /tmp/prompt.txt)" \
+            | tee /tmp/answer.md
+
+      - name: Post review to the PR
+        if: always() && steps.budget.outputs.exhausted != 'true' && steps.agent.outcome != 'cancelled'
+        env:
+          GH_TOKEN: ${{ secrets.AGENT_GITHUB_TOKEN }}
+          AGENT_OUTCOME: ${{ steps.agent.outcome }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        shell: bash
+        run: |
+          if [ ! -s /tmp/answer.md ]; then
+            case "$AGENT_OUTCOME" in
+              failure) REASON="agent_failed" ;;
+              *) REASON="timeout" ;;
+            esac
+            {
+              echo "Авторевью не завершилось ответом: reason=${REASON}"
+              echo "head SHA: \`${PR_HEAD_SHA}\`"
+              echo "Логи: ${RUN_URL}"
+              echo "Статус: нужен человек."
+            } > /tmp/answer.md
+          fi
+          gh pr comment "$PR_NUMBER" --body-file /tmp/answer.md

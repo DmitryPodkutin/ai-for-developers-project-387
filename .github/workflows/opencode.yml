@@ -1,17 +1,24 @@
 name: opencode
 
+run-name: opencode-issue-${{ github.event.issue.number || github.event.pull_request.number }}
+
 on:
   # jactionlint ignore=dangerous-triggers
   # Запуск разрешён только владельцу репозитория (фильтр OWNER в if задачи);
   # workflow permissions пустые, секреты передаются только в шаги агента.
   issue_comment:
     types: [created]
+  pull_request_review_comment:
+    types: [created]
 
 permissions: {}
 
 concurrency:
-  group: opencode-${{ github.event.issue.number }}
+  group: opencode-${{ github.event.issue.number || github.event.pull_request.number }}
   cancel-in-progress: false
+
+env:
+  MAX_RUNS: 3
 
 jobs:
   respond:
@@ -21,51 +28,123 @@ jobs:
       startsWith(github.event.comment.body, '/oc')
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    permissions:
+      actions: read
     env:
       GITHUB_TOKEN: ${{ secrets.AGENT_GITHUB_TOKEN }}
       OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+      NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
+      REPO: ${{ github.repository }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
         with:
           persist-credentials: false
 
+      # Предел запусков агента на PR проверяется до вызова модели.
+      # Счётчик — история запусков Actions (run_attempts), которую токен
+      # агента переписать не может. Для обычных issue предела нет.
+      - name: Check PR run budget before calling the model
+        id: budget
+        env:
+          GH_TOKEN: ${{ github.token }}
+          IS_PR: ${{ github.event.issue.pull_request != null || github.event_name == 'pull_request_review_comment' }}
+        shell: bash
+        run: |
+          if [ "$IS_PR" != "true" ]; then
+            echo "exhausted=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          ATTEMPTS=$(gh api "repos/${REPO}/actions/runs?per_page=100" --paginate \
+            --jq "[.workflow_runs[] | select(.name == \"pr-review-${NUMBER}\" or .name == \"opencode-issue-${NUMBER}\") | .run_attempts] | add // 0")
+          echo "attempts=${ATTEMPTS}" >> "$GITHUB_OUTPUT"
+          echo "Попыток агента в PR #${NUMBER}: ${ATTEMPTS} (предел ${MAX_RUNS}, включая текущий запуск)"
+          if [ "$ATTEMPTS" -gt "$MAX_RUNS" ]; then
+            echo "exhausted=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Report exhausted budget
+        if: steps.budget.outputs.exhausted == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.AGENT_GITHUB_TOKEN }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        shell: bash
+        run: |
+          {
+            echo "Запрос не выполнен: reason=limit_exhausted."
+            echo "Превышен предел запусков агента (${MAX_RUNS}) для PR #${NUMBER}."
+            echo "head SHA: \`${HEAD_SHA}\`"
+            echo "Логи: ${RUN_URL}"
+            echo "Статус: нужен человек."
+          } > /tmp/answer.md
+          gh issue comment "$NUMBER" --repo "$REPO" --body-file /tmp/answer.md
+
       - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        if: steps.budget.outputs.exhausted != 'true'
         with:
           install: true
 
       - name: Run OpenCode postinstall
+        if: steps.budget.outputs.exhausted != 'true'
         run: node "$(mise where npm:@opencode/cli)/node_modules/@opencode/cli/postinstall.mjs"
 
       - name: Run OpenCode on the comment
         id: agent
+        if: steps.budget.outputs.exhausted != 'true'
         env:
           COMMENT_BODY: ${{ github.event.comment.body }}
-          ISSUE_NUMBER: ${{ github.event.issue.number }}
-          REPO: ${{ github.repository }}
+          COMMENT_PATH: ${{ github.event.comment.path }}
+          COMMENT_LINE: ${{ github.event.comment.line || github.event.comment.original_line }}
+          COMMENT_DIFF_HUNK: ${{ github.event.comment.diff_hunk }}
+          IS_REVIEW_COMMENT: ${{ github.event_name == 'pull_request_review_comment' }}
+          IS_PR: ${{ github.event.issue.pull_request != null || github.event_name == 'pull_request_review_comment' }}
         shell: bash
         run: |
           PROMPT="${COMMENT_BODY#/oc}"
           {
-            echo "Запрос из комментария к issue #${ISSUE_NUMBER} репозитория ${REPO}:"
+            echo "Запрос из комментария #${NUMBER} репозитория ${REPO}:"
             echo
             echo "${PROMPT}"
             echo
             echo "Ты — агент OpenCode, вызванный из GitHub Actions."
             echo "Репозиторий уже склонирован в текущую директорию; изучи его перед ответом (AGENTS.md, docs/agents/)."
             echo "Ответь на русском языке. Ты работаешь только в режиме чтения и анализа: не создавай коммиты и PR, если об этом явно не просят."
+            if [ "$IS_REVIEW_COMMENT" = "true" ]; then
+              echo
+              echo "Комментарий оставлен к строке в diff pull request:"
+              echo "- файл: ${COMMENT_PATH}"
+              echo "- строка в новой версии: ${COMMENT_LINE}"
+              echo "- окружающий diff:"
+              echo '```diff'
+              echo "${COMMENT_DIFF_HUNK}"
+              echo '```'
+            fi
+            if [ "$IS_PR" = "true" ]; then
+              echo
+              echo "Комментарий относится к pull request #${NUMBER}. Если человек явно просит внести правки:"
+              echo "переключись на ветку PR (gh pr checkout ${NUMBER}), внеси правки, закоммить (Conventional Commits, без атрибуций ИИ) и запушь в ту же ветку."
+            fi
           } > /tmp/prompt.txt
 
           opencode run --model veai/dedicated/veai-enterprise "$(cat /tmp/prompt.txt)" \
             | tee /tmp/answer.md
 
       - name: Post answer to the issue
-        if: always() && steps.agent.outcome != 'cancelled'
+        if: always() && steps.budget.outputs.exhausted != 'true' && steps.agent.outcome != 'cancelled'
         env:
           GH_TOKEN: ${{ secrets.AGENT_GITHUB_TOKEN }}
-          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          AGENT_OUTCOME: ${{ steps.agent.outcome }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         shell: bash
         run: |
           if [ ! -s /tmp/answer.md ]; then
-            echo "OpenCode не вернул ответ" > /tmp/answer.md
+            case "$AGENT_OUTCOME" in
+              failure) REASON="agent_failed" ;;
+              *) REASON="timeout" ;;
+            esac
+            {
+              echo "Ответ не получен: reason=${REASON}"
+              echo "Логи: ${RUN_URL}"
+            } > /tmp/answer.md
           fi
-          gh issue comment "$ISSUE_NUMBER" --body-file /tmp/answer.md
+          gh issue comment "$NUMBER" --repo "$REPO" --body-file /tmp/answer.md
