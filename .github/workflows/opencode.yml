@@ -41,7 +41,7 @@ jobs:
           persist-credentials: false
 
       # Предел запусков агента на PR проверяется до вызова модели.
-      # Счётчик — история запусков Actions (run_attempts), которую токен
+      # Счётчик — история запусков Actions (run_attempt), которую токен
       # агента переписать не может. Для обычных issue предела нет.
       - name: Check PR run budget before calling the model
         id: budget
@@ -55,7 +55,7 @@ jobs:
             exit 0
           fi
           ATTEMPTS=$(gh api "repos/${REPO}/actions/runs?per_page=100" --paginate \
-            --jq ".workflow_runs[] | select(.name == \"pr-review-${NUMBER}\" or .name == \"opencode-issue-${NUMBER}\") | .run_attempts" \
+            --jq ".workflow_runs[] | select(.name == \"pr-review-${NUMBER}\" or .name == \"opencode-issue-${NUMBER}\") | .run_attempt" \
             | awk '{ s += $1 } END { print s + 0 }')
           echo "attempts=${ATTEMPTS}" >> "$GITHUB_OUTPUT"
           echo "Попыток агента в PR #${NUMBER}: ${ATTEMPTS} (предел ${MAX_RUNS}, включая текущий запуск)"
