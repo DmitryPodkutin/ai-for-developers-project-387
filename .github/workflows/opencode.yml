@@ -33,6 +33,9 @@ jobs:
         with:
           install: true
 
+      - name: Run OpenCode postinstall
+        run: node "$(mise where npm:@opencode/cli)/node_modules/@opencode/cli/postinstall.mjs"
+
       - name: Run OpenCode on the comment
         id: agent
         env:
