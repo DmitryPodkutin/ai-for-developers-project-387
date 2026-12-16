@@ -49,7 +49,7 @@ jobs:
         shell: bash
         run: |
           ATTEMPTS=$(gh api "repos/${REPO}/actions/runs?per_page=100" --paginate \
-            --jq ".workflow_runs[] | select(.name == \"pr-review-${PR_NUMBER}\" or .name == \"opencode-issue-${PR_NUMBER}\") | .run_attempt" \
+            --jq ".workflow_runs[] | select(.name == \"pr-review-${PR_NUMBER}\" or .name == \"opencode-issue-${PR_NUMBER}\") | select(.status != \"skipped\") | .run_attempt" \
             | awk '{ s += $1 } END { print s + 0 }')
           echo "attempts=${ATTEMPTS}" >> "$GITHUB_OUTPUT"
           echo "Попыток агента в PR #${PR_NUMBER}: ${ATTEMPTS} (предел ${MAX_RUNS}, включая текущий запуск)"
