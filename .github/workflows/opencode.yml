@@ -41,7 +41,7 @@ jobs:
           persist-credentials: false
 
       # Предел запусков агента на PR проверяется до вызова модели.
-      # Счётчик — история запусков Actions (run_attempts), которую токен
+      # Счётчик — история запусков Actions (run_attempt), которую токен
       # агента переписать не может. Для обычных issue предела нет.
       - name: Check PR run budget before calling the model
         id: budget
@@ -55,7 +55,8 @@ jobs:
             exit 0
           fi
           ATTEMPTS=$(gh api "repos/${REPO}/actions/runs?per_page=100" --paginate \
-            --jq "[.workflow_runs[] | select(.name == \"pr-review-${NUMBER}\" or .name == \"opencode-issue-${NUMBER}\") | .run_attempts] | add // 0")
+            --jq ".workflow_runs[] | select(.name == \"pr-review-${NUMBER}\" or .name == \"opencode-issue-${NUMBER}\") | select(.status != \"skipped\") | .run_attempt" \
+            | awk '{ s += $1 } END { print s + 0 }')
           echo "attempts=${ATTEMPTS}" >> "$GITHUB_OUTPUT"
           echo "Попыток агента в PR #${NUMBER}: ${ATTEMPTS} (предел ${MAX_RUNS}, включая текущий запуск)"
           if [ "$ATTEMPTS" -gt "$MAX_RUNS" ]; then
@@ -130,18 +131,23 @@ jobs:
             | tee /tmp/answer.md
 
       - name: Post answer to the issue
-        if: always() && steps.budget.outputs.exhausted != 'true' && steps.agent.outcome != 'cancelled'
+        if: always() && steps.budget.outputs.exhausted != 'true' && steps.agent.outcome != '' && steps.agent.outcome != 'cancelled' && steps.agent.outcome != 'skipped'
         env:
           GH_TOKEN: ${{ secrets.AGENT_GITHUB_TOKEN }}
           AGENT_OUTCOME: ${{ steps.agent.outcome }}
+          OPENCODE_API_KEY_PRESENT: ${{ secrets.OPENCODE_API_KEY != '' }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         shell: bash
         run: |
           if [ ! -s /tmp/answer.md ]; then
-            case "$AGENT_OUTCOME" in
-              failure) REASON="agent_failed" ;;
-              *) REASON="timeout" ;;
-            esac
+            if [ "$OPENCODE_API_KEY_PRESENT" != "true" ]; then
+              REASON="infra"
+            else
+              case "$AGENT_OUTCOME" in
+                failure) REASON="agent_failed" ;;
+                *) REASON="timeout" ;;
+              esac
+            fi
             {
               echo "Ответ не получен: reason=${REASON}"
               echo "Логи: ${RUN_URL}"
