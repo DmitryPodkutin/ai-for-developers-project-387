@@ -2,6 +2,7 @@
 hk = "latest"
 jactionlint = "latest"
 node = "26"
+"npm:@opencode/cli" = "2.5.1"
 pitchfork = "latest"
 shellcheck = "latest"
 typos = "latest"

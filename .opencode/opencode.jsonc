@@ -1,0 +1,22 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "model": "veai/dedicated/veai-enterprise",
+  "provider": {
+    "veai": {
+      "npm": "@ai-sdk/openai-compatible",
+      "name": "veai",
+      "options": {
+        "baseURL": "https://vpc.veai.ru/openai/api",
+        "apiKey": "{env:OPENCODE_API_KEY}"
+      },
+      "models": {
+        "dedicated/veai-enterprise": {
+          "limit": {
+            "context": 328000,
+            "output": 128000
+          }
+        }
+      }
+    }
+  }
+}
